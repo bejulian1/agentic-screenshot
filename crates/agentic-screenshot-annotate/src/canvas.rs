@@ -82,7 +82,9 @@ mod imp {
         pub draft: RefCell<Option<Op>>,
         pub view: Cell<Option<View>>,
         pub text: RefCell<Option<TextEdit>>,
-        pub preedit: Rc<Cell<bool>>,
+        pub preedit: Rc<RefCell<String>>,
+        pub keep_text_open: Cell<bool>,
+        pub pointer: Cell<Option<(f64, f64)>>,
         pub tool: Cell<Tool>,
         pub color: Cell<Color>,
         pub thick: Cell<usize>,
@@ -105,6 +107,8 @@ mod imp {
                 view: Cell::default(),
                 text: RefCell::default(),
                 preedit: Rc::default(),
+                keep_text_open: Cell::new(false),
+                pointer: Cell::default(),
                 tool: Cell::new(Tool::Arrow),
                 color: Cell::new(COLORS[0].color),
                 thick: Cell::new(DEFAULT_THICK),
@@ -186,11 +190,10 @@ mod imp {
             let rescaled = self.view.get().is_some_and(|old| old.scale != view.scale);
             self.view.set(Some(view));
             if rescaled && self.text.borrow().is_some() {
-                // Som i prototypen: størrelsen ble valgt for den gamle skalaen.
                 glib::idle_add_local_once(glib::clone!(
                     #[weak(rename_to = imp)]
                     self,
-                    move || imp.commit_text()
+                    move || imp.refresh_text_style()
                 ));
             }
             self.allocate_text(&view);
@@ -450,6 +453,7 @@ mod imp {
                 #[weak(rename_to = imp)]
                 self,
                 move |_, x, y| {
+                    imp.pointer.set(Some((x, y)));
                     imp.update_hover(x, y);
                     imp.update_cursor(x, y);
                 }
@@ -457,12 +461,26 @@ mod imp {
             motion.connect_leave(glib::clone!(
                 #[weak(rename_to = imp)]
                 self,
-                move |_| imp.clear_hover()
+                move |_| {
+                    imp.pointer.set(None);
+                    imp.clear_hover();
+                }
             ));
             obj.add_controller(motion);
         }
 
+        pub fn refresh_pointer(&self) {
+            if let Some((x, y)) = self.pointer.get() {
+                self.update_hover(x, y);
+                self.update_cursor(x, y);
+            }
+        }
+
         fn update_cursor(&self, x: f64, y: f64) {
+            if self.point_in_text(x, y) {
+                self.obj().set_cursor_from_name(Some("text"));
+                return;
+            }
             let inside = self.view.get().is_some_and(|v| v.contains(x, y));
             let name = match (inside, self.tool.get()) {
                 (false, _) => None,
@@ -473,37 +491,76 @@ mod imp {
             self.obj().set_cursor_from_name(name);
         }
 
+        fn point_in_text(&self, px: f64, py: f64) -> bool {
+            let text = self.text.borrow();
+            let Some(t) = text.as_ref() else {
+                return false;
+            };
+            let pt = graphene::Point::new(px as f32, py as f32);
+            if t.view
+                .compute_bounds(&*self.obj())
+                .is_some_and(|b| b.contains_point(&pt))
+            {
+                return true;
+            }
+            self.obj()
+                .pick(px, py, gtk::PickFlags::DEFAULT)
+                .is_some_and(|w| w == t.view || w.is_ancestor(&t.view))
+        }
+
+        fn text_is_empty(&self) -> bool {
+            let text = self.text.borrow();
+            let Some(t) = text.as_ref() else {
+                return true;
+            };
+            let buf = t.view.buffer();
+            buf.text(&buf.start_iter(), &buf.end_iter(), false)
+                .trim_end()
+                .is_empty()
+                && self.preedit.borrow().is_empty()
+        }
+
         fn press(&self, g: &gtk::GestureDrag, px: f64, py: f64) {
             let deny = || {
                 g.set_state(gtk::EventSequenceState::Denied);
             };
             if self.text.borrow().is_some() {
-                self.commit_text();
-                deny();
-                return;
+                // Klikk inne i tekstfeltet lar brukeren flytte markøren eller merke tekst.
+                if self.point_in_text(px, py) {
+                    deny();
+                    return;
+                }
+                if self.text_is_empty() {
+                    self.drop_text();
+                    if !(self.tool.get() == Tool::Text
+                        && self.view.get().is_some_and(|v| v.contains(px, py)))
+                    {
+                        deny();
+                        return;
+                    }
+                } else {
+                    self.commit_text();
+                    deny();
+                    return;
+                }
             }
             let Some(v) = self.view.get().filter(|v| v.contains(px, py)) else {
                 deny();
                 return;
             };
-            g.set_state(gtk::EventSequenceState::Claimed);
-            self.obj().grab_focus();
             let (x, y) = v.to_image(px, py);
             let k = v.unit();
             let th = &THICK[self.thick.get()];
             let (lw, c) = (th.line * k, self.color.get());
-            let draft = match self.tool.get() {
-                Tool::Eraser => {
-                    self.erasing.replace(Some(Vec::new()));
-                    self.erase_at(&v, px, py);
-                    return;
-                }
+            match self.tool.get() {
                 Tool::Text => {
-                    self.begin_text(&v, x, y);
                     deny();
+                    self.begin_text(&v, x, y);
                     return;
                 }
                 Tool::Marker => {
+                    deny();
+                    self.obj().grab_focus();
                     let n = self.history.borrow().next_marker();
                     self.push(Op::Marker {
                         x,
@@ -513,9 +570,19 @@ mod imp {
                         fg: c.contrast(),
                         n,
                     });
-                    deny();
                     return;
                 }
+                _ => {}
+            }
+            g.set_state(gtk::EventSequenceState::Claimed);
+            self.obj().grab_focus();
+            let draft = match self.tool.get() {
+                Tool::Eraser => {
+                    self.erasing.replace(Some(Vec::new()));
+                    self.erase_at(&v, px, py);
+                    return;
+                }
+                Tool::Text | Tool::Marker => unreachable!(),
                 Tool::Arrow => Op::Arrow {
                     x1: x,
                     y1: y,
@@ -655,6 +722,7 @@ mod imp {
 
         fn changed(&self) {
             self.hover.set(None);
+            self.refresh_pointer();
             self.obj().emit_by_name::<()>("history-changed", &[]);
         }
 
@@ -678,7 +746,7 @@ mod imp {
         }
 
         pub fn undo(&self) {
-            if self.draft.borrow().is_some() {
+            if self.draft.borrow().is_some() || self.erasing.borrow().is_some() {
                 return;
             }
             let ops = self.history.borrow().ops().to_vec();
@@ -695,7 +763,7 @@ mod imp {
         }
 
         pub fn redo(&self) {
-            if self.draft.borrow().is_some() {
+            if self.draft.borrow().is_some() || self.erasing.borrow().is_some() {
                 return;
             }
             // Viskelæret spilles av mot lista slik den var før det, så den flyttes etterpå.
@@ -711,20 +779,87 @@ mod imp {
             self.changed();
         }
 
+        fn load_text_css(&self, c: Color, font_px: f64) {
+            let family = self.family().replace('"', "");
+            let (bg, shadow) = if c.is_very_dark() {
+                (
+                    "rgba(255, 255, 255, .45)",
+                    "0 0 3px rgba(255, 255, 255, .9)",
+                )
+            } else {
+                ("rgba(0, 0, 0, .28)", "0 1px 2px rgba(0, 0, 0, .75)")
+            };
+            self.text_css.load_from_string(&format!(
+                "textview.shot-text.{class} {{ background: {bg}; color: {hex}; caret-color: {hex}; \
+                 font-family: \"{family}\"; font-weight: 600; font-size: {px}px; \
+                 line-height: {lh}px; text-shadow: {shadow}; }} \
+                 textview.shot-text.{class} > text {{ color: {hex}; caret-color: {hex}; \
+                 text-shadow: {shadow}; }}",
+                class = self.text_class,
+                bg = bg,
+                hex = c.hex(),
+                px = font_px,
+                lh = font_px * LINE_HEIGHT,
+                shadow = shadow,
+            ));
+        }
+
+        fn refresh_text_style(&self) {
+            let (Some(v), Some((c, size))) = (
+                self.view.get(),
+                self.text.borrow().as_ref().map(|t| (t.c, t.size)),
+            ) else {
+                return;
+            };
+            self.load_text_css(c, (size * v.scale).max(1.0));
+            self.obj().queue_allocate();
+        }
+
+        pub fn update_text_color(&self, c: Color) {
+            let font_px = {
+                let mut text = self.text.borrow_mut();
+                let Some(t) = text.as_mut() else {
+                    return;
+                };
+                t.c = c;
+                self.view.get().map_or(THICK[self.thick.get()].text, |v| {
+                    (t.size * v.scale).max(1.0)
+                })
+            };
+            self.load_text_css(c, font_px);
+            self.obj().queue_draw();
+        }
+
+        pub fn update_text_thick(&self, i: usize) {
+            let Some(v) = self.view.get() else {
+                return;
+            };
+            let font_px = THICK[i].text;
+            let c = {
+                let mut text = self.text.borrow_mut();
+                let Some(t) = text.as_mut() else {
+                    return;
+                };
+                t.size = font_px * v.unit();
+                t.c
+            };
+            self.load_text_css(c, font_px);
+            self.obj().queue_allocate();
+        }
+
+        pub fn focus_text(&self) {
+            let view = self.text.borrow().as_ref().map(|t| t.view.clone());
+            if let Some(view) = view {
+                view.grab_focus();
+            }
+        }
+
         fn begin_text(&self, v: &View, x: f64, y: f64) {
             let obj = self.obj();
             let th = &THICK[self.thick.get()];
             let c = self.color.get();
             let (x, y) = v.text_anchor(x, y, th.text);
-            let family = self.family().replace('"', "");
-            self.text_css.load_from_string(&format!(
-                ".{class} {{ color: {hex}; caret-color: {hex}; font-family: \"{family}\"; \
-                 font-weight: 600; font-size: {px}px; line-height: {lh}px; }}",
-                class = self.text_class,
-                hex = c.hex(),
-                px = th.text,
-                lh = th.text * LINE_HEIGHT,
-            ));
+            self.load_text_css(c, th.text);
             let view = gtk::TextView::new();
             view.set_css_classes(&["shot-text", &self.text_class]);
             view.set_wrap_mode(gtk::WrapMode::None);
@@ -737,11 +872,16 @@ mod imp {
                 obj,
                 move |_| obj.queue_allocate()
             ));
-            self.preedit.set(false);
+            self.preedit.borrow_mut().clear();
             view.connect_preedit_changed(glib::clone!(
                 #[strong(rename_to = preedit)]
                 self.preedit,
-                move |_, text| preedit.set(!text.is_empty())
+                #[weak]
+                obj,
+                move |_, text| {
+                    preedit.replace(text.to_string());
+                    obj.queue_allocate();
+                }
             ));
 
             let keys = gtk::EventControllerKey::new();
@@ -770,6 +910,7 @@ mod imp {
             ));
             view.add_controller(focus);
 
+            self.keep_text_open.set(false);
             self.text.replace(Some(TextEdit {
                 view: view.clone(),
                 x,
@@ -782,30 +923,39 @@ mod imp {
         }
 
         fn text_focus_left(&self) {
+            if self.keep_text_open.get() {
+                return;
+            }
             let text = self.text.borrow();
             let Some(view) = text.as_ref().map(|t| t.view.clone()) else {
                 return;
             };
             drop(text);
-            let window = self.obj().root().and_downcast::<gtk::Window>();
-            let active = window.as_ref().is_some_and(|w| w.is_active());
-            let inside = window
-                .and_then(|w| gtk::prelude::GtkWindowExt::focus(&w))
+            let Some(window) = self.obj().root().and_downcast::<gtk::Window>() else {
+                return;
+            };
+            // Bytter brukeren vindu (f.eks. for å kopiere tekst), blir feltet stående åpent.
+            if !window.is_active() {
+                return;
+            }
+            let inside = gtk::prelude::GtkWindowExt::focus(&window)
                 .is_some_and(|f| f == view || f.is_ancestor(&view));
-            if !(active && inside) {
+            if !inside {
                 self.commit_text();
             }
         }
 
         fn text_key(&self, key: gdk::Key, state: gdk::ModifierType) -> glib::Propagation {
-            if self.preedit.get() {
+            if !self.preedit.borrow().is_empty() {
                 return glib::Propagation::Proceed;
             }
             let enter = matches!(
                 key,
                 gdk::Key::Return | gdk::Key::KP_Enter | gdk::Key::ISO_Enter
             );
-            if enter && !state.contains(gdk::ModifierType::SHIFT_MASK) {
+            let shift_or_alt =
+                state.intersects(gdk::ModifierType::SHIFT_MASK | gdk::ModifierType::ALT_MASK);
+            if enter && !shift_or_alt {
                 self.commit_text();
                 glib::Propagation::Stop
             } else if key == gdk::Key::Escape {
@@ -817,9 +967,12 @@ mod imp {
         }
 
         fn close_text(&self) -> Option<TextEdit> {
+            self.keep_text_open.set(false);
+            self.preedit.borrow_mut().clear();
             let text = self.text.take()?;
             text.view.unparent();
             self.obj().queue_allocate();
+            self.refresh_pointer();
             Some(text)
         }
 
@@ -854,6 +1007,21 @@ mod imp {
             }
         }
 
+        #[cfg(test)]
+        pub fn begin_text_for_test(&self, v: &View, x: f64, y: f64) {
+            self.begin_text(v, x, y);
+        }
+
+        #[cfg(test)]
+        pub fn active_text_view(&self) -> Option<gtk::TextView> {
+            self.text.borrow().as_ref().map(|t| t.view.clone())
+        }
+
+        #[cfg(test)]
+        pub fn point_in_text_for_test(&self, px: f64, py: f64) -> bool {
+            self.point_in_text(px, py)
+        }
+
         fn allocate_text(&self, v: &View) {
             let text = self.text.borrow();
             let Some(t) = text.as_ref() else {
@@ -863,24 +1031,27 @@ mod imp {
             let (min_h, nat_h, ..) = t.view.measure(gtk::Orientation::Vertical, -1);
             // Lengste linje og ett tegn til, så teksten ikke rykker i det man skriver.
             let buffer = t.view.buffer();
-            let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), false);
-            let widest = text
+            let body = buffer.text(&buffer.start_iter(), &buffer.end_iter(), false);
+            let preedit = self.preedit.borrow();
+            let widest = body
                 .split('\n')
                 .map(|line| {
-                    let sample = format!("{line}M");
+                    let sample = format!("{line}{preedit}M");
                     t.view.create_pango_layout(Some(&sample)).pixel_size().0
                 })
                 .max()
                 .unwrap_or(0);
-            let w = widest.max(TEXT_MIN_WIDTH).max(min_w);
             let (x, y) = v.to_view(t.x, t.y);
+            let max_w = ((v.x + v.w - x).floor() as i32).max(TEXT_MIN_WIDTH);
+            let w = widest.max(TEXT_MIN_WIDTH).min(max_w).max(min_w);
+            // Første måling av et nytt, tomt TextView i GTK 4.22 kan gi høyde 0 før layouten
+            // er validert; minst én linjehøyde per linje sikrer at markøren vises med én gang.
+            let line_h = (t.size * v.scale * LINE_HEIGHT).ceil().max(1.0) as i32;
+            let lines = body.split('\n').count().max(1) as i32;
+            let h = nat_h.max(min_h).max(lines * line_h);
             let at = graphene::Point::new(x as f32, y as f32);
-            t.view.allocate(
-                w,
-                nat_h.max(min_h),
-                -1,
-                Some(gsk::Transform::new().translate(&at)),
-            );
+            t.view
+                .allocate(w, h, -1, Some(gsk::Transform::new().translate(&at)));
         }
     }
 
@@ -965,16 +1136,21 @@ impl Canvas {
         });
     }
 
+    pub fn tool(&self) -> Tool {
+        self.imp().tool.get()
+    }
+
     pub fn set_tool(&self, tool: Tool) {
         self.commit_text();
         self.imp().cancel_draft();
         self.imp().clear_hover();
         self.imp().tool.set(tool);
+        self.imp().refresh_pointer();
     }
 
     pub fn set_color(&self, c: Color) {
-        self.commit_text();
         self.imp().color.set(c);
+        self.imp().update_text_color(c);
     }
 
     /// Fargen det tegnes med. Ikke `color()`, den er GTKs tekstfarge.
@@ -983,12 +1159,21 @@ impl Canvas {
     }
 
     pub fn set_thick(&self, i: usize) {
-        self.commit_text();
         self.imp().thick.set(i);
+        self.imp().update_text_thick(i);
     }
 
     pub fn thick(&self) -> usize {
         self.imp().thick.get()
+    }
+
+    /// Holder tekstfeltet åpent mens en popover eller fargevelger i verktøylinja låner fokus.
+    pub fn set_text_keep_open(&self, keep: bool) {
+        self.imp().keep_text_open.set(keep);
+    }
+
+    pub fn focus_text(&self) {
+        self.imp().focus_text();
     }
 
     pub fn undo(&self) {

@@ -278,7 +278,11 @@ fn draw_text(
         pangocairo::functions::layout_path(cr, &layout);
     }
     cr.set_line_width(size / 5.0);
-    cr.set_source_rgba(0.0, 0.0, 0.0, 0.8);
+    if c.is_very_dark() {
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.85);
+    } else {
+        cr.set_source_rgba(0.0, 0.0, 0.0, 0.8);
+    }
     cr.stroke_preserve()?;
     set_color(cr, c);
     cr.fill()
@@ -435,6 +439,24 @@ mod tests {
         // Andre linje havner under første.
         let below = (0..W).any(|x| px(&out, x, 75) != px(&src, x, 75));
         assert!(below);
+    }
+
+    #[test]
+    fn dark_text_gets_light_outline_on_dark_background() {
+        let src = blank();
+        let op = Op::Text {
+            x: 10.0,
+            y: 10.0,
+            size: 40.0,
+            c: COLORS[7].color,
+            text: "HEI".into(),
+        };
+        let out = render(&src, &[op]);
+        let bright = out
+            .chunks_exact(4)
+            .filter(|p| p[0] > 150 && p[1] > 150 && p[2] > 150)
+            .count();
+        assert!(bright > 50, "mørk tekst skal få lys omriss, fant {bright}");
     }
 
     #[test]

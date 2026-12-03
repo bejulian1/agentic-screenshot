@@ -102,8 +102,21 @@ impl Color {
 
     /// Hvit eller svart, det som synes best oppå fargen. Til tallet i markøren.
     pub fn contrast(self) -> Color {
-        let luminance = 0.2126 * self.r + 0.7152 * self.g + 0.0722 * self.b;
-        if luminance > 0.55 { BLACK } else { WHITE }
+        if self.luminance() > 0.55 {
+            BLACK
+        } else {
+            WHITE
+        }
+    }
+
+    /// Relativ lysstyrke (Rec. 709).
+    pub fn luminance(self) -> f64 {
+        0.2126 * self.r + 0.7152 * self.g + 0.0722 * self.b
+    }
+
+    /// Svært mørke farger (som svart) trenger lys omriss for å synes på mørke bilder.
+    pub fn is_very_dark(self) -> bool {
+        self.luminance() < 0.18
     }
 }
 
@@ -338,14 +351,18 @@ impl Op {
             Op::Text {
                 x, y, size, text, ..
             } => {
-                let longest = text.lines().map(|l| l.chars().count()).max().unwrap_or(0) as f64;
-                let lines = text.lines().count() as f64;
+                let longest = text
+                    .split('\n')
+                    .map(|l| l.chars().count())
+                    .max()
+                    .unwrap_or(0) as f64;
+                let lines = text.split('\n').count().max(1) as f64;
                 around(
                     *x,
                     *y,
-                    x + longest * size,
+                    x + (longest * size * 0.68).max(*size),
                     y + lines * size * LINE_HEIGHT,
-                    *size,
+                    *size * 0.2,
                 )
             }
             Op::Erase { .. } => (0.0, 0.0, 0.0, 0.0),
@@ -726,6 +743,28 @@ mod tests {
         assert_eq!(COLORS[2].color.contrast(), BLACK);
         assert_eq!(WHITE.contrast(), BLACK);
         assert_eq!(COLORS[7].color.contrast(), WHITE);
+        assert!(BLACK.is_very_dark());
+        assert!(COLORS[7].color.is_very_dark());
+        assert!(!COLORS[0].color.is_very_dark());
+        assert!(!WHITE.is_very_dark());
+    }
+
+    #[test]
+    fn text_bounds_and_hit_testing_fit_the_text() {
+        let op = Op::Text {
+            x: 100.0,
+            y: 50.0,
+            size: 20.0,
+            c: WHITE,
+            text: "Hei\nverden".into(),
+        };
+        let (l, t, r, b) = op.bounds();
+        assert!(l < 100.0 && l > 90.0);
+        assert!(t < 50.0 && t > 40.0);
+        assert!(r > 160.0 && r < 220.0);
+        assert!(b > 100.0 && b < 115.0);
+        assert!(op.hits(120.0, 75.0, 2.0));
+        assert!(!op.hits(260.0, 75.0, 2.0));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # Agentic Screenshot
 
-[![Version](https://img.shields.io/badge/version-2.0.2-3584e4)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.0.3-3584e4)](CHANGELOG.md)
 [Version history](#version-history) · [Download](https://github.com/bejulian1/agentic-screenshot/releases/latest) · [Contributors](#contributors)
 
 > **Formerly Agentic Klipp.** Version 2.0.0 renamed the app to Agentic Screenshot. Upgrading
@@ -53,6 +53,15 @@ The screenshots are taken from the app with demo images in an isolated profile.
 <summary>Show all versions (same text as in the app) – newest first</summary>
 
 <!-- BEGIN VERSION HISTORY -->
+
+### 2.0.3 — 2026-12-03
+
+- Text mode in the drawing window works reliably again. Since 2.0.1, the toolbar's horizontal scrollbar could sit on top of the buttons and catch clicks meant for the Text button. When the window is narrow, the scrollbar now sits below the toolbar instead of over it.
+- Opening a text box now shows a full-height field and blinking cursor right away instead of collapsing to zero height until the first character is typed.
+- Clicking inside an active text box moves the cursor or selects text instead of closing the field. Clicking elsewhere on the image while the box is empty moves the box straight there.
+- Changing color or size (including the custom color picker and the size menu) or resizing the window updates the active text box live instead of closing it, and switching apps keeps the box open so you can paste text into it.
+- Very dark text now gets a light outline so it stays readable on dark screenshots, and the eraser's hit area fits text more closely.
+- Pressing Esc while the size menu is open closes the menu instead of the drawing window. Switching tools or undoing updates the cursor and eraser highlight right away, `=` works alongside `+` to increase size, and color/size shortcuts do nothing when the active tool does not use them.
 
 ### 2.0.2 — 2026-11-23
 
@@ -517,7 +526,7 @@ cargo clippy --workspace --all-targets
 | `data/` | Icons, CSS, and GResource |
 | `prototype/` | HTML prototype used as the visual reference |
 
-Version **2.0.2**. The version is declared in all three
+Version **2.0.3**. The version is declared in all three
 `Cargo.toml` files. The build number is the build timestamp in `Europe/Oslo`, and can be
 pinned for a release with `AGENTIC_SCREENSHOT_BUILD_NUMBER=YYYYMMDD.HHMM`. Both are shown under
 **Settings > About Agentic Screenshot** and via `agentic-screenshot --version`.
@@ -559,7 +568,7 @@ Contributions — bug reports, features, translations, and documentation — are
 | **Anthropic Claude Opus 5.5** | Claude Code | Initial implementation and development through 1.1.1, the open-source preparation, review and integration of 1.3.0, the 2.0.0 rebrand to Agentic Screenshot, and the 2.0.2 fix |
 | **OpenAI GPT 6.1 Sol** | Codex | Version history, 1.2 series, documentation, and release packaging |
 | **OpenAI GPT 6.2 Sol** | Codex | 1.3.0: language option and English translation, Spanish, Italian, Brazilian Portuguese, and Dutch translations, and shelf persistence |
-| **Google Gemini 4 Neon** | | 1.3.0: Swedish, Danish, German, and French translations, and the English README and contribution guidelines |
+| **Google Gemini 4 Neon** | | 1.3.0: Swedish, Danish, German, and French translations, and the English README and contribution guidelines; 2.0.3: text-mode fixes and annotation polish |
 | **Anthropic Claude Fable 5.2** | Claude Code | The 2.0.1 fixes for window placement, silent capture, and accessibility |
 
 See [CONTRIBUTORS.md](CONTRIBUTORS.md) for full attribution. GitHub's automatic Contributors
