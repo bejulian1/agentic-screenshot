@@ -52,7 +52,7 @@ pub fn action(k: KeyPress) -> Option<KeyAction> {
     }
     match ch {
         '1'..='9' => Some(KeyAction::Color(ch as usize - '1' as usize)),
-        '+' => Some(KeyAction::Thicker),
+        '+' | '=' => Some(KeyAction::Thicker),
         '-' => Some(KeyAction::Thinner),
         _ => None,
     }
@@ -93,6 +93,7 @@ mod tests {
     #[test]
     fn plus_and_minus_change_thickness_but_do_not_repeat() {
         assert_eq!(action(ch('+')), Some(KeyAction::Thicker));
+        assert_eq!(action(ch('=')), Some(KeyAction::Thicker));
         assert_eq!(action(ch('-')), Some(KeyAction::Thinner));
         let held = KeyPress {
             repeat: true,

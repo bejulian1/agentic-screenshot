@@ -1,5 +1,14 @@
 # Versjonslogg
 
+## 2.0.3 — 2026-12-03
+
+- Tekstmodus i tegnevinduet virker som det skal igjen. Fra 2.0.1 kunne rullefeltet i verktøylinja legge seg over knappene og fange klikk som skulle til Tekst-knappen. Når vinduet er smalt, ligger rullestripen nå under verktøylinja i stedet for oppå knappene.
+- Et nytt tekstfelt vises nå med full linjehøyde og synlig skrivemarkør med én gang, i stedet for å falle sammen til høyde null før første bokstav skrives.
+- Klikk inne i et aktivt tekstfelt flytter skrivemarkøren eller merker tekst i stedet for å lukke feltet. Klikker du et annet sted på bildet mens feltet er tomt, flyttes det rett dit.
+- Å bytte farge eller størrelse (også egen fargevelger og størrelsesmeny) eller endre vindusstørrelsen oppdaterer det aktive tekstfeltet direkte i stedet for å lukke det, og å bytte vindu lar feltet stå åpent så du kan lime inn tekst.
+- Svært mørk tekst får nå lys omriss så den er leselig på mørke skjermbilder, og viskelæret treffer tekst mer presist.
+- Esc mens størrelsesmenyen er åpen lukker menyen i stedet for tegnevinduet. Verktøybytte og angre oppdaterer musepeker og viskelærmarkering med én gang, `=` virker på lik linje med `+` for større størrelse, og farge- og størrelsessnarveier gjør ingenting for verktøy som ikke bruker dem.
+
 ## 2.0.2 — 2026-11-23
 
 - Blits og Lukkerlyd i Innstillinger kan endres igjen før utvidelsen kjører. I 2.0.1 var de grået ut. Teksten under Opptaksmåte forklarer fortsatt at GNOME tar bildet med blits og lyd til du har logget ut og inn.

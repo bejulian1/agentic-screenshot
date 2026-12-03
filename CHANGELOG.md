@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.3 — 2026-12-03
+
+- Text mode in the drawing window works reliably again. Since 2.0.1, the toolbar's horizontal scrollbar could sit on top of the buttons and catch clicks meant for the Text button. When the window is narrow, the scrollbar now sits below the toolbar instead of over it.
+- Opening a text box now shows a full-height field and blinking cursor right away instead of collapsing to zero height until the first character is typed.
+- Clicking inside an active text box moves the cursor or selects text instead of closing the field. Clicking elsewhere on the image while the box is empty moves the box straight there.
+- Changing color or size (including the custom color picker and the size menu) or resizing the window updates the active text box live instead of closing it, and switching apps keeps the box open so you can paste text into it.
+- Very dark text now gets a light outline so it stays readable on dark screenshots, and the eraser's hit area fits text more closely.
+- Pressing Esc while the size menu is open closes the menu instead of the drawing window. Switching tools or undoing updates the cursor and eraser highlight right away, `=` works alongside `+` to increase size, and color/size shortcuts do nothing when the active tool does not use them.
+
 ## 2.0.2 — 2026-11-23
 
 - Flash and Shutter Sound in Settings can be changed again before the extension is running. They were grayed out in 2.0.1. The text under Capture Method still explains that GNOME takes the screenshot with flash and sound until you log out and back in.

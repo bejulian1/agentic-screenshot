@@ -22,7 +22,7 @@ msgstr "Agentic Screenshot is running in the background"
 #: src/app.rs:296
 #: src/capture/mod.rs:424
 #: src/capture/mod.rs:431
-#: crates/agentic-screenshot-annotate/src/window.rs:666
+#: crates/agentic-screenshot-annotate/src/window.rs:726
 msgid "Kopiert!"
 msgstr "Copied!"
 
@@ -344,8 +344,8 @@ msgstr "Could not write the image: {error}"
 #. {label} is an annotation tool and {key} is its fixed shortcut.
 #. {label} is the action name and {key} is its configured shortcut.
 #: src/keys.rs:59
-#: crates/agentic-screenshot-annotate/src/window.rs:223
-#: crates/agentic-screenshot-annotate/src/window.rs:260
+#: crates/agentic-screenshot-annotate/src/window.rs:230
+#: crates/agentic-screenshot-annotate/src/window.rs:267
 msgid "{label} ({key})"
 msgstr "{label} ({key})"
 
@@ -476,7 +476,7 @@ msgid "Velg flere bilder"
 msgstr "Select Multiple Images"
 
 #: src/window.rs:298
-#: crates/agentic-screenshot-annotate/src/window.rs:122
+#: crates/agentic-screenshot-annotate/src/window.rs:123
 msgid "Avbryt (Esc)"
 msgstr "Cancel (Esc)"
 
@@ -539,12 +539,12 @@ msgstr "Close Window"
 msgid "Minimer"
 msgstr "Minimize"
 
-#: crates/agentic-screenshot-annotate/src/canvas.rs:141
-#: crates/agentic-screenshot-annotate/src/window.rs:831
+#: crates/agentic-screenshot-annotate/src/canvas.rs:145
+#: crates/agentic-screenshot-annotate/src/window.rs:898
 msgid "Annoter skjermbilde"
 msgstr "Annotate Screenshot"
 
-#: crates/agentic-screenshot-annotate/src/canvas.rs:732
+#: crates/agentic-screenshot-annotate/src/canvas.rs:867
 msgid "Tekst i bildet"
 msgstr "Text on the Image"
 
@@ -602,8 +602,8 @@ msgid "Kunne ikke åpne bildet"
 msgstr "Could Not Open Image"
 
 #: crates/agentic-screenshot-annotate/src/lib.rs:97
-#: crates/agentic-screenshot-annotate/src/window.rs:118
-#: crates/agentic-screenshot-annotate/src/window.rs:814
+#: crates/agentic-screenshot-annotate/src/window.rs:119
+#: crates/agentic-screenshot-annotate/src/window.rs:881
 msgctxt "annotation-title"
 msgid "Annoter"
 msgstr "Annotate"
@@ -658,157 +658,157 @@ msgctxt "annotation-tool"
 msgid "Viskelær"
 msgstr "Eraser"
 
-#: crates/agentic-screenshot-annotate/src/ops.rs:128
+#: crates/agentic-screenshot-annotate/src/ops.rs:141
 msgctxt "annotation-color"
 msgid "Rød"
 msgstr "Red"
 
-#: crates/agentic-screenshot-annotate/src/ops.rs:132
+#: crates/agentic-screenshot-annotate/src/ops.rs:145
 msgctxt "annotation-color"
 msgid "Oransje"
 msgstr "Orange"
 
-#: crates/agentic-screenshot-annotate/src/ops.rs:136
+#: crates/agentic-screenshot-annotate/src/ops.rs:149
 msgctxt "annotation-color"
 msgid "Gul"
 msgstr "Yellow"
 
-#: crates/agentic-screenshot-annotate/src/ops.rs:140
+#: crates/agentic-screenshot-annotate/src/ops.rs:153
 msgctxt "annotation-color"
 msgid "Grønn"
 msgstr "Green"
 
-#: crates/agentic-screenshot-annotate/src/ops.rs:144
+#: crates/agentic-screenshot-annotate/src/ops.rs:157
 msgctxt "annotation-color"
 msgid "Blå"
 msgstr "Blue"
 
-#: crates/agentic-screenshot-annotate/src/ops.rs:148
+#: crates/agentic-screenshot-annotate/src/ops.rs:161
 msgctxt "annotation-color"
 msgid "Lilla"
 msgstr "Purple"
 
-#: crates/agentic-screenshot-annotate/src/ops.rs:152
+#: crates/agentic-screenshot-annotate/src/ops.rs:165
 msgctxt "annotation-color"
 msgid "Hvit"
 msgstr "White"
 
-#: crates/agentic-screenshot-annotate/src/ops.rs:156
+#: crates/agentic-screenshot-annotate/src/ops.rs:169
 msgctxt "annotation-color"
 msgid "Svart"
 msgstr "Black"
 
-#: crates/agentic-screenshot-annotate/src/ops.rs:172
+#: crates/agentic-screenshot-annotate/src/ops.rs:185
 msgctxt "annotation-thickness"
 msgid "Ekstra tynn"
 msgstr "Extra Thin"
 
-#: crates/agentic-screenshot-annotate/src/ops.rs:180
+#: crates/agentic-screenshot-annotate/src/ops.rs:193
 msgctxt "annotation-thickness"
 msgid "Tynn"
 msgstr "Thin"
 
-#: crates/agentic-screenshot-annotate/src/ops.rs:188
+#: crates/agentic-screenshot-annotate/src/ops.rs:201
 msgctxt "annotation-thickness"
 msgid "Middels"
 msgstr "Medium"
 
-#: crates/agentic-screenshot-annotate/src/ops.rs:196
+#: crates/agentic-screenshot-annotate/src/ops.rs:209
 msgctxt "annotation-thickness"
 msgid "Tykk"
 msgstr "Thick"
 
-#: crates/agentic-screenshot-annotate/src/ops.rs:204
+#: crates/agentic-screenshot-annotate/src/ops.rs:217
 msgctxt "annotation-thickness"
 msgid "Ekstra tykk"
 msgstr "Extra Thick"
 
-#: crates/agentic-screenshot-annotate/src/window.rs:122
+#: crates/agentic-screenshot-annotate/src/window.rs:123
 msgctxt "annotation-cancel"
 msgid "Avbryt"
 msgstr "Cancel"
 
-#: crates/agentic-screenshot-annotate/src/window.rs:130
+#: crates/agentic-screenshot-annotate/src/window.rs:131
 msgctxt "annotation-undo"
 msgid "Angre (Ctrl+Z)"
 msgstr "Undo (Ctrl+Z)"
 
-#: crates/agentic-screenshot-annotate/src/window.rs:131
+#: crates/agentic-screenshot-annotate/src/window.rs:132
 msgctxt "annotation-undo"
 msgid "Angre"
 msgstr "Undo"
 
-#: crates/agentic-screenshot-annotate/src/window.rs:140
+#: crates/agentic-screenshot-annotate/src/window.rs:141
 msgid "Gjør om (Ctrl+Shift+Z)"
 msgstr "Redo (Ctrl+Shift+Z)"
 
-#: crates/agentic-screenshot-annotate/src/window.rs:141
+#: crates/agentic-screenshot-annotate/src/window.rs:142
 msgctxt "annotation-redo"
 msgid "Gjør om"
 msgstr "Redo"
 
 #. Saves annotations and closes the editor. Keep the header button short.
-#: crates/agentic-screenshot-annotate/src/window.rs:153
+#: crates/agentic-screenshot-annotate/src/window.rs:154
 msgctxt "annotation-save"
 msgid "Ferdig"
 msgstr "Done"
 
 #. Saves annotations and closes the editor. Keep the header button short.
-#: crates/agentic-screenshot-annotate/src/window.rs:153
+#: crates/agentic-screenshot-annotate/src/window.rs:154
 msgid "Ferdig (Ctrl+Enter)"
 msgstr "Done (Ctrl+Enter)"
 
 #. Copies the annotated image. Keep the header button short.
-#: crates/agentic-screenshot-annotate/src/window.rs:161
+#: crates/agentic-screenshot-annotate/src/window.rs:162
 msgctxt "annotation-copy"
 msgid "Kopier"
 msgstr "Copy"
 
 #. Copies the annotated image. Keep the header button short.
-#: crates/agentic-screenshot-annotate/src/window.rs:161
+#: crates/agentic-screenshot-annotate/src/window.rs:162
 msgid "Kopier (Ctrl+C)"
 msgstr "Copy (Ctrl+C)"
 
-#: crates/agentic-screenshot-annotate/src/window.rs:218
+#: crates/agentic-screenshot-annotate/src/window.rs:225
 msgid "Annoteringsverktøy"
 msgstr "Annotation Tools"
 
 #. Accessible label for a color swatch.
 #. Keep these placeholders where they occur: {color}.
-#: crates/agentic-screenshot-annotate/src/window.rs:265
+#: crates/agentic-screenshot-annotate/src/window.rs:272
 msgid "Farge: {color}"
 msgstr "Color: {color}"
 
 #. Keep these placeholders where they occur: {key}.
 #. The fixed number key opens the custom color picker.
-#: crates/agentic-screenshot-annotate/src/window.rs:317
+#: crates/agentic-screenshot-annotate/src/window.rs:339
 msgid "Egen farge ({key})"
 msgstr "Custom Color ({key})"
 
-#: crates/agentic-screenshot-annotate/src/window.rs:321
-#: crates/agentic-screenshot-annotate/src/window.rs:363
+#: crates/agentic-screenshot-annotate/src/window.rs:343
+#: crates/agentic-screenshot-annotate/src/window.rs:385
 msgid "Egen farge"
 msgstr "Custom Color"
 
-#: crates/agentic-screenshot-annotate/src/window.rs:428
+#: crates/agentic-screenshot-annotate/src/window.rs:455
 msgid "Størrelse (+ / −)"
 msgstr "Size (+ / −)"
 
 #. Keep these placeholders where they occur: {size}.
-#: crates/agentic-screenshot-annotate/src/window.rs:462
-#: crates/agentic-screenshot-annotate/src/window.rs:480
+#: crates/agentic-screenshot-annotate/src/window.rs:489
+#: crates/agentic-screenshot-annotate/src/window.rs:507
 msgid "Størrelse: {size}"
 msgstr "Size: {size}"
 
-#: crates/agentic-screenshot-annotate/src/window.rs:474
+#: crates/agentic-screenshot-annotate/src/window.rs:501
 msgid "+ og − bytter størrelse"
 msgstr "Press + or − to change the size"
 
-#: crates/agentic-screenshot-annotate/src/window.rs:635
+#: crates/agentic-screenshot-annotate/src/window.rs:695
 msgid "Kunne ikke lagre bildet"
 msgstr "Could not save the image"
 
-#: crates/agentic-screenshot-annotate/src/window.rs:668
+#: crates/agentic-screenshot-annotate/src/window.rs:728
 msgid "Kunne ikke kopiere bildet"
 msgstr "Could not copy the image"
 

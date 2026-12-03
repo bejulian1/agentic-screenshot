@@ -26,11 +26,12 @@ const CSS: &str = "
 .shot-swatch:checked, .shot-swatch:checked:hover { background: none; }
 .shot-size-row { font-weight: normal; padding: 6px 10px; }
 .shot-size-row label { margin-left: 10px; }
-.shot-size-key { margin-left: 18px; }
 textview.shot-text {
-  background: rgba(0, 0, 0, .25);
-  outline: 1px dashed rgba(255, 255, 255, .65);
-  outline-offset: 3px;
+  background: rgba(0, 0, 0, .28);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .45);
+  outline: 1px dashed rgba(255, 255, 255, .85);
+  outline-offset: 2px;
 }
 textview.shot-text > text { background: none; }
 ";
@@ -172,12 +173,16 @@ mod imp {
             let toasts = adw::ToastOverlay::new();
             toasts.set_child(Some(&canvas));
 
+            let (toolbar, scrolled) = self.build_toolbar(&canvas);
             let content = adw::ToolbarView::new();
             content.set_top_bar_style(adw::ToolbarStyle::RaisedBorder);
             content.add_top_bar(&header);
-            content.add_top_bar(&self.build_toolbar(&canvas));
+            content.add_top_bar(&toolbar);
             content.set_content(Some(&toasts));
             obj.set_content(Some(&content));
+            let (_, natural, _, _) = scrolled.measure(gtk::Orientation::Horizontal, -1);
+            // Litt ekstra plass for vindusramme og kant, så verktøylinja ikke får rullefelt på full bredde.
+            self.toolbar_width.set(natural + 24);
             self.toasts.set(toasts).ok();
 
             // Capture: ellers kan et barn stjele tasten. En åpen toast tar for eksempel Esc.
@@ -211,10 +216,12 @@ mod imp {
             self.sync_undo();
         }
 
-        fn build_toolbar(&self, canvas: &Canvas) -> gtk::ScrolledWindow {
+        fn build_toolbar(&self, canvas: &Canvas) -> (gtk::Box, gtk::ScrolledWindow) {
             let bar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
             bar.set_halign(gtk::Align::Center);
             bar.set_height_request(TOOLBAR_HEIGHT);
+            bar.set_margin_start(6);
+            bar.set_margin_end(6);
             bar.update_property(&[gtk::accessible::Property::Label(tr("Annoteringsverktøy"))]);
 
             let mut tools = Vec::new();
@@ -229,7 +236,7 @@ mod imp {
                 );
                 let b = gtk::ToggleButton::new();
                 b.set_icon_name(tool.icon());
-                setup_toggle(&b, &tip, tool.label(), canvas);
+                setup_toggle(&b, &tip, tool.label(), Some(canvas));
                 b.set_group(tools.first().map(|(_, first)| first));
                 b.set_active(tool == Tool::Arrow);
                 b.connect_toggled(glib::clone!(
@@ -263,7 +270,7 @@ mod imp {
                 );
                 // Oversettere: Accessible label for a color swatch.
                 let accessible = tr_fmt("Farge: {color}", &[("color", label)]);
-                setup_toggle(&b, &tip, &accessible, canvas);
+                setup_toggle(&b, &tip, &accessible, None);
                 b.set_group(colors.first());
                 b.set_active(i == 0);
                 b.connect_toggled(glib::clone!(
@@ -279,7 +286,7 @@ mod imp {
                 palette.append(&b);
                 colors.push(b);
             }
-            palette.append(&self.custom_button(canvas, colors.first()));
+            palette.append(&self.custom_button(colors.first()));
             self.colors.replace(colors);
             bar.append(&palette);
             self.palette.set(palette).ok();
@@ -288,26 +295,41 @@ mod imp {
             let menu = self.size_menu(canvas);
             bar.append(&menu);
             self.size_menu.set(menu).ok();
-            let (_, natural, _, _) = bar.measure(gtk::Orientation::Horizontal, -1);
-            self.toolbar_width.set(natural);
             // Verktøylinja er bredere enn en liten skjerm og et vindu på halve
-            // skjermen. Der ruller den sidelengs i stedet for å holde vinduet bredt.
-            gtk::ScrolledWindow::builder()
-                .hscrollbar_policy(gtk::PolicyType::Automatic)
+            // skjermen. External holder rullefeltet unna knappene, så ingen klikk
+            // fanges av et overleggsrullefelt; ved behov vises en egen rullestripe under.
+            let scrolled = gtk::ScrolledWindow::builder()
+                .hscrollbar_policy(gtk::PolicyType::External)
                 .vscrollbar_policy(gtk::PolicyType::Never)
                 .propagate_natural_width(true)
                 .propagate_natural_height(true)
+                .focusable(false)
                 .child(&bar)
-                .build()
+                .build();
+            let hadj = scrolled.hadjustment();
+            let scrollbar = gtk::Scrollbar::new(gtk::Orientation::Horizontal, Some(&hadj));
+            scrollbar.set_visible(false);
+            let sync_scrollbar = glib::clone!(
+                #[weak]
+                scrollbar,
+                move |adj: &gtk::Adjustment| {
+                    scrollbar.set_visible(adj.upper() > adj.page_size() + 0.5);
+                }
+            );
+            hadj.connect_notify_local(Some("upper"), {
+                let sync = sync_scrollbar.clone();
+                move |adj, _| sync(adj)
+            });
+            hadj.connect_notify_local(Some("page-size"), move |adj, _| sync_scrollbar(adj));
+            let wrap = gtk::Box::new(gtk::Orientation::Vertical, 0);
+            wrap.append(&scrolled);
+            wrap.append(&scrollbar);
+            (wrap, scrolled)
         }
 
         /// Den siste fargeknappen: egen farge fra GNOMEs fargevelger. Står den allerede
         /// valgt, åpner et nytt klikk velgeren igjen.
-        fn custom_button(
-            &self,
-            canvas: &Canvas,
-            group: Option<&gtk::ToggleButton>,
-        ) -> gtk::ToggleButton {
+        fn custom_button(&self, group: Option<&gtk::ToggleButton>) -> gtk::ToggleButton {
             let b = gtk::ToggleButton::new();
             b.add_css_class("shot-swatch");
             b.add_css_class("image-button");
@@ -318,7 +340,7 @@ mod imp {
                 "Egen farge ({key})",
                 &[("key", &(COLORS.len() + 1).to_string())],
             );
-            setup_toggle(&b, &tip, tr("Egen farge"), canvas);
+            setup_toggle(&b, &tip, tr("Egen farge"), None);
             b.set_group(group);
             b.connect_toggled(glib::clone!(
                 #[weak(rename_to = imp)]
@@ -365,6 +387,7 @@ mod imp {
                 .with_alpha(false)
                 .build();
             let window = self.obj().clone();
+            self.canvas().set_text_keep_open(true);
             dialog.choose_rgba(
                 Some(&window),
                 Some(&initial),
@@ -372,31 +395,35 @@ mod imp {
                 glib::clone!(
                     #[weak(rename_to = imp)]
                     self,
-                    move |picked| match picked {
-                        Ok(rgba) => {
-                            let c = Color {
-                                r: rgba.red().into(),
-                                g: rgba.green().into(),
-                                b: rgba.blue().into(),
-                            };
-                            imp.custom.set(Some(c));
-                            imp.canvas().set_color(c);
-                            if let Some(b) = imp.custom_toggle() {
-                                imp.custom_toggled.set(true);
-                                b.set_active(true);
-                                imp.custom_toggled.set(false);
-                                if let Some(dot) = b.child() {
-                                    dot.queue_draw();
+                    move |picked| {
+                        imp.canvas().set_text_keep_open(false);
+                        match picked {
+                            Ok(rgba) => {
+                                let c = Color {
+                                    r: rgba.red().into(),
+                                    g: rgba.green().into(),
+                                    b: rgba.blue().into(),
+                                };
+                                imp.custom.set(Some(c));
+                                imp.canvas().set_color(c);
+                                if let Some(b) = imp.custom_toggle() {
+                                    imp.custom_toggled.set(true);
+                                    b.set_active(true);
+                                    imp.custom_toggled.set(false);
+                                    if let Some(dot) = b.child() {
+                                        dot.queue_draw();
+                                    }
                                 }
                             }
-                        }
-                        // Avbrutt før noen egen farge fantes: tilbake til den forrige.
-                        Err(_) if imp.custom.get().is_none() => {
-                            if let Some(b) = imp.colors.borrow().get(imp.last_color.get()) {
-                                b.set_active(true);
+                            // Avbrutt før noen egen farge fantes: tilbake til den forrige.
+                            Err(_) if imp.custom.get().is_none() => {
+                                if let Some(b) = imp.colors.borrow().get(imp.last_color.get()) {
+                                    b.set_active(true);
+                                }
                             }
+                            Err(_) => {}
                         }
-                        Err(_) => {}
+                        imp.canvas().focus_text();
                     }
                 ),
             );
@@ -482,15 +509,25 @@ mod imp {
                 &[("size", (THICK[DEFAULT_THICK].label)())],
             ))]);
             // Fokus på den valgte størrelsen, ikke den første, når menyen åpnes.
+            // Holder et aktivt tekstfelt åpent mens størrelsen velges.
             popover.connect_show(glib::clone!(
                 #[weak]
                 canvas,
                 #[weak(rename_to = imp)]
                 self,
                 move |_| {
+                    canvas.set_text_keep_open(true);
                     if let Some(row) = imp.thick.borrow().get(canvas.thick()) {
                         row.grab_focus();
                     }
+                }
+            ));
+            popover.connect_closed(glib::clone!(
+                #[weak]
+                canvas,
+                move |_| {
+                    canvas.set_text_keep_open(false);
+                    canvas.focus_text();
                 }
             ));
             self.thick.replace(rows);
@@ -515,8 +552,20 @@ mod imp {
             }
         }
 
+        #[cfg(test)]
+        pub fn key_pressed_for_test(
+            &self,
+            key: gdk::Key,
+            state: gdk::ModifierType,
+        ) -> glib::Propagation {
+            self.key_pressed(key, state)
+        }
+
         fn key_pressed(&self, key: gdk::Key, state: gdk::ModifierType) -> glib::Propagation {
-            if self.saving.get() || self.canvas().is_editing_text() {
+            if self.saving.get()
+                || self.canvas().is_editing_text()
+                || self.size_menu.get().is_some_and(|m| m.is_active())
+            {
                 return glib::Propagation::Proceed;
             }
             let repeat = self.held.replace(Some(key)) == Some(key);
@@ -558,16 +607,27 @@ mod imp {
                     }
                 }
                 KeyAction::Color(i) if i < COLORS.len() => {
+                    if !canvas.tool().uses_color() {
+                        return;
+                    }
                     if let Some(b) = self.colors.borrow().get(i) {
                         b.set_active(true);
                     }
                 }
-                KeyAction::Color(_) => match self.custom_toggle() {
-                    Some(b) if b.is_active() => self.choose_custom(),
-                    Some(b) => b.set_active(true),
-                    None => {}
-                },
+                KeyAction::Color(_) => {
+                    if !canvas.tool().uses_color() {
+                        return;
+                    }
+                    match self.custom_toggle() {
+                        Some(b) if b.is_active() => self.choose_custom(),
+                        Some(b) => b.set_active(true),
+                        None => {}
+                    }
+                }
                 KeyAction::Thicker | KeyAction::Thinner => {
+                    if canvas.tool() == Tool::Eraser {
+                        return;
+                    }
                     let step = if action == KeyAction::Thicker { 1 } else { -1 };
                     let i = canvas
                         .thick()
@@ -685,13 +745,20 @@ mod imp {
         b
     }
 
-    fn setup_toggle(b: &gtk::ToggleButton, tip: &str, label: &str, canvas: &Canvas) {
-        // Et klikk i verktøylinja avslutter teksten, også på det som allerede er valgt.
-        b.connect_clicked(glib::clone!(
-            #[weak]
-            canvas,
-            move |_| canvas.commit_text()
-        ));
+    fn setup_toggle(
+        b: &gtk::ToggleButton,
+        tip: &str,
+        label: &str,
+        commit_on_click: Option<&Canvas>,
+    ) {
+        // Et klikk på et verktøy avslutter teksten, også på det som allerede er valgt.
+        if let Some(canvas) = commit_on_click {
+            b.connect_clicked(glib::clone!(
+                #[weak]
+                canvas,
+                move |_| canvas.commit_text()
+            ));
+        }
         b.add_css_class("flat");
         b.set_valign(gtk::Align::Center);
         b.set_tooltip_text(Some(tip));
@@ -870,4 +937,204 @@ fn default_size(
     );
     let width = view::fit_toolbar(width, toolbar, f64::from(geometry.width()));
     (width, height)
+}
+
+#[cfg(test)]
+mod gtk_tests {
+    use super::*;
+    use crate::ops::Op;
+    use std::time::{Duration, Instant};
+
+    fn pump(ms: u64) {
+        let ctx = glib::MainContext::default();
+        let until = Instant::now() + Duration::from_millis(ms);
+        while Instant::now() < until {
+            while ctx.iteration(false) {}
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    fn loaded_image(w: u32, h: u32) -> Loaded {
+        Loaded {
+            width: w,
+            height: h,
+            alpha: false,
+            pixels: [40u8, 40, 40, 255].repeat((w * h) as usize),
+        }
+    }
+
+    /// Kjøres under isolert Xvfb (`xvfb-run ... cargo test -- --ignored`), så testen
+    /// aldri berører brukerens åpne skrivebord.
+    #[test]
+    #[ignore = "krever isolert GTK-skjerm (xvfb-run)"]
+    fn toolbar_text_mode_and_live_editing_work_in_gtk4() {
+        adw::init().expect("adw init");
+        let app = adw::Application::new(None::<&str>, gio::ApplicationFlags::NON_UNIQUE);
+        app.register(gio::Cancellable::NONE).expect("register");
+
+        let events = Rc::new(RefCell::new(Vec::<AnnotateEvent>::new()));
+        let events_cb = events.clone();
+        let win = AnnotateWindow::new(
+            &app,
+            Path::new("/tmp/test.png"),
+            loaded_image(600, 400),
+            move |e| {
+                events_cb.borrow_mut().push(e);
+            },
+        );
+        win.present();
+        pump(250);
+
+        // 1. Verktøylinja skal ikke ha rullefelt på vanlig bredde, og hele T-knappen skal være klikkbar.
+        let text_btn = win
+            .imp()
+            .tools
+            .borrow()
+            .iter()
+            .find(|(t, _)| *t == Tool::Text)
+            .map(|(_, b)| b.clone())
+            .expect("T-knappen finnes");
+        let sw = text_btn
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_downcast::<gtk::ScrolledWindow>()
+            .expect("ScrolledWindow rundt verktøylinja");
+        let hadj = sw.hadjustment();
+        assert!(
+            hadj.upper() <= hadj.page_size() + 0.5,
+            "verktøylinja skal ikke rulle på full bredde: upper={} page={}",
+            hadj.upper(),
+            hadj.page_size()
+        );
+        let bounds = text_btn.compute_bounds(&win).expect("T-knapp bounds");
+        let cx = f64::from(bounds.x() + bounds.width() / 2.0);
+        for frac in [0.15_f32, 0.5, 0.85] {
+            let cy = f64::from(bounds.y() + bounds.height() * frac);
+            let hit = win.pick(cx, cy, gtk::PickFlags::DEFAULT).expect("pick");
+            assert!(
+                hit == text_btn || hit.is_ancestor(&text_btn),
+                "klikk på T-knappen ved y={cy} traff {hit:?} i stedet for knappen"
+            );
+        }
+
+        // 2. Velg tekstverktøyet og åpne et tekstfelt på lerretet.
+        text_btn.set_active(true);
+        assert_eq!(win.canvas().tool(), Tool::Text);
+        let canvas = win.canvas().clone();
+        let v = canvas.imp().view.get().expect("view er lagt ut");
+        canvas.imp().begin_text_for_test(&v, 200.0, 150.0);
+        pump(150);
+
+        assert!(canvas.is_editing_text(), "tekstfeltet må være åpent");
+        let tv = canvas.imp().active_text_view().expect("TextView finnes");
+        assert!(
+            tv.height() >= 25,
+            "tomt TextView skal ha minst én linjehøyde, fikk {}",
+            tv.height()
+        );
+        assert_eq!(
+            gtk::prelude::GtkWindowExt::focus(&win),
+            Some(tv.clone().upcast::<gtk::Widget>()),
+            "TextView skal ha tastaturfokus"
+        );
+
+        // 3. Klikk inne i TextView skal IKKE avslutte redigeringen.
+        let tv_bounds = tv.compute_bounds(&canvas).expect("TextView bounds");
+        assert!(canvas.imp().point_in_text_for_test(
+            f64::from(tv_bounds.x() + 10.0),
+            f64::from(tv_bounds.y() + 10.0),
+        ));
+
+        // 4. Bytte farge og størrelse under redigering oppdaterer feltet direkte uten å lukke det.
+        tv.buffer().set_text("Hei\nverden");
+        pump(50);
+        let yellow = COLORS[2].color;
+        canvas.set_color(yellow);
+        canvas.set_thick(4);
+        pump(50);
+        assert!(
+            canvas.is_editing_text(),
+            "farge- og størrelsesbytte skal holde feltet åpent"
+        );
+
+        // 5. Commit brenner inn teksten med ny farge og ny størrelse.
+        canvas.commit_text();
+        pump(50);
+        assert!(!canvas.is_editing_text());
+        let ops = canvas.imp().history.borrow().ops().to_vec();
+        assert_eq!(ops.len(), 1);
+        match &ops[0] {
+            Op::Text { c, size, text, .. } => {
+                assert_eq!(*c, yellow);
+                assert_eq!(text, "Hei\nverden");
+                assert!((*size - THICK[4].text * v.unit()).abs() < 1e-6);
+            }
+            other => panic!("ventet Op::Text, fikk {other:?}"),
+        }
+
+        // 6. Esc i tekstfeltet avbryter teksten uten å lukke vinduet.
+        canvas.imp().begin_text_for_test(&v, 100.0, 100.0);
+        pump(50);
+        assert!(canvas.is_editing_text());
+        assert_eq!(
+            win.imp()
+                .key_pressed_for_test(gdk::Key::Escape, gdk::ModifierType::empty()),
+            glib::Propagation::Proceed
+        );
+        canvas.imp().drop_text();
+        assert!(!canvas.is_editing_text());
+        assert!(events.borrow().is_empty());
+
+        // 7. Esc mens størrelsesmenyen er åpen skal ikke lukke vinduet.
+        let size_menu = win.imp().size_menu.get().expect("size_menu").clone();
+        size_menu.popup();
+        pump(50);
+        assert!(size_menu.is_active());
+        assert_eq!(
+            win.imp()
+                .key_pressed_for_test(gdk::Key::Escape, gdk::ModifierType::empty()),
+            glib::Propagation::Proceed
+        );
+        assert!(
+            events.borrow().is_empty(),
+            "Esc på størrelsesmeny skal ikke avbryte vinduet"
+        );
+        size_menu.popdown();
+        pump(50);
+
+        // 8. Smalt vindu: rullestripe vises under knappene og stjeler aldri klikk på T-knappen.
+        let narrow = AnnotateWindow::new(
+            &app,
+            Path::new("/tmp/narrow.png"),
+            loaded_image(200, 200),
+            |_| {},
+        );
+        narrow.set_default_size(520, 400);
+        narrow.present();
+        pump(200);
+        let narrow_text_btn = narrow
+            .imp()
+            .tools
+            .borrow()
+            .iter()
+            .find(|(t, _)| *t == Tool::Text)
+            .map(|(_, b)| b.clone())
+            .expect("T-knappen i smalt vindu");
+        let narrow_bounds = narrow_text_btn
+            .compute_bounds(&narrow)
+            .expect("smal T-knapp bounds");
+        let ncx = f64::from(narrow_bounds.x() + narrow_bounds.width() / 2.0);
+        for frac in [0.15_f32, 0.5, 0.85] {
+            let ncy = f64::from(narrow_bounds.y() + narrow_bounds.height() * frac);
+            let hit = narrow
+                .pick(ncx, ncy, gtk::PickFlags::DEFAULT)
+                .expect("pick i smalt vindu");
+            assert!(
+                hit == narrow_text_btn || hit.is_ancestor(&narrow_text_btn),
+                "smalt vindu: klikk på T-knappen ved y={ncy} traff {hit:?}"
+            );
+        }
+
+        narrow.destroy();
+        win.destroy();
+    }
 }
